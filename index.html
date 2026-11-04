@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>DudhAmrut — Quality Gate Premium</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Premium Color Palette */
+    --bg-app: #f4f7f9;
+    --surface: #ffffff;
+    --ink-main: #0f172a;
+    --ink-muted: #64748b;
+    --ink-light: #94a3b8;
+    --border-light: #e2e8f0;
+    
+    /* Vibrant Accents */
+    --brand: #3b82f6;
+    --brand-hover: #2563eb;
+    --brand-glow: rgba(59, 130, 246, 0.15);
+    
+    --success: #10b981;
+    --success-bg: #ecfdf5;
+    --success-glow: rgba(16, 185, 129, 0.2);
+    
+    --danger: #ef4444;
+    --danger-bg: #fef2f2;
+    --danger-glow: rgba(239, 68, 68, 0.2);
+    
+    --warning: #f59e0b;
+    --warning-bg: #fffbeb;
+    
+    --info: #6366f1;
+    --info-bg: #eef2ff;
+
+    /* Elevated Shadows */
+    --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.05), 0 2px 4px -2px rgba(15, 23, 42, 0.02);
+    --shadow-lg: 0 12px 24px -4px rgba(15, 23, 42, 0.04), 0 4px 8px -2px rgba(15, 23, 42, 0.02);
+    
+    --radius-sm: 8px;
+    --radius-md: 16px;
+    --radius-lg: 24px;
+    
+    /* Gradients */
+    --grad-brand: linear-gradient(135deg, #3b82f6, #6366f1);
+  }
+
+  * { box-sizing: border-box; }
+  
+  body {
+    margin: 0;
+    background-color: var(--bg-app);
+    background-image: radial-gradient(circle at top right, rgba(59, 130, 246, 0.05) 0%, transparent 40%), 
+                      radial-gradient(circle at bottom left, rgba(16, 185, 129, 0.05) 0%, transparent 40%);
+    background-attachment: fixed;
+    color: var(--ink-main);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button, input { font: inherit; outline: none; }
+  
+  button {
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  button:active { transform: translateY(1px) scale(0.98); }
+
+  /* Navigation Bar - Glassmorphism */
+  .topbar {
+    height: 76px;
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 clamp(24px, 5vw, 64px);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .identity { display: flex; align-items: center; gap: 16px; }
+  .logo {
+    height: 44px;
+    width: 44px;
+    border-radius: 14px;
+    background: var(--grad-brand);
+    color: white;
+    display: grid;
+    place-items: center;
+    font: 800 22px 'Outfit', sans-serif;
+    box-shadow: 0 8px 16px var(--brand-glow);
+  }
+  .identity h1 { font: 800 20px 'Outfit', sans-serif; margin: 0; letter-spacing: -0.5px; color: var(--ink-main); }
+  .identity p { font-size: 12px; color: var(--ink-muted); margin: 2px 0 0; font-weight: 500; letter-spacing: 0.5px; }
+
+  .top-actions { display: flex; align-items: center; gap: 12px; }
+  .connection {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    background: rgba(255, 255, 255, 0.5);
+    border: 1px solid var(--border-light);
+    border-radius: 40px;
+    backdrop-filter: blur(8px);
+  }
+  
+  .leddot { width: 10px; height: 10px; border-radius: 50%; background: #cbd5e1; transition: all 0.3s ease; }
+  .leddot.live { background: var(--success); box-shadow: 0 0 12px var(--success); animation: pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1); }
+  .leddot.down { background: var(--danger); box-shadow: 0 0 8px var(--danger-glow); }
+
+  /* Beautiful Buttons */
+  .btn {
+    border: 1px solid var(--border-light);
+    background: var(--surface);
+    color: var(--ink-main);
+    border-radius: var(--radius-sm);
+    padding: 10px 18px;
+    font-weight: 600;
+    font-size: 13px;
+    box-shadow: var(--shadow-sm);
+  }
+  .btn:hover { border-color: #cbd5e1; background: #f8fafc; box-shadow: var(--shadow-md); transform: translateY(-1px); }
+  .btn.primary {
+    background: var(--ink-main);
+    border-color: var(--ink-main);
+    color: white;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+  }
+  .btn.primary:hover { background: #1e293b; border-color: #1e293b; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.3); }
+  .btn.danger { color: var(--danger); border-color: #fca5a5; background: var(--danger-bg); }
+  .btn.danger:hover { background: #fee2e2; }
+  .btn.small { padding: 8px 14px; font-size: 12px; }
+
+  /* Main Layout */
+  main { max-width: 1440px; margin: 0 auto; padding: 40px clamp(24px, 5vw, 64px) 60px; }
+  
+  .pagehead { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 40px; }
+  .overline { font-size: 12px; font-weight: 700; color: var(--brand); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px; }
+  .pagehead h2 { font: 800 clamp(28px, 4vw, 36px) 'Outfit', sans-serif; letter-spacing: -1px; margin: 0 0 8px 0; color: var(--ink-main); }
+  .pagehead p { margin: 0; color: var(--ink-muted); font-size: 15px; font-weight: 400; max-width: 600px; line-height: 1.5; }
+  .page-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+  /* Grids */
+  .grid { display: grid; gap: 24px; }
+  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 24px; }
+  .two { grid-template-columns: minmax(0, 1.4fr) minmax(340px, 1fr); margin-bottom: 24px; }
+  .bottom-grid { grid-template-columns: 1fr 1fr; margin-bottom: 24px; }
+
+  /* Cards - Premium Look */
+  .card {
+    background: var(--surface);
+    border: 1px solid rgba(226, 232, 240, 0.6);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    padding: 28px;
+    min-width: 0;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .card:hover { box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.05), 0 8px 10px -6px rgba(15, 23, 42, 0.01); transform: translateY(-2px); }
+  
+  .metric { padding: 24px; display: flex; flex-direction: column; justify-content: space-between; }
+  .metric::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    background: var(--border-light); opacity: 0; transition: opacity 0.3s;
+  }
+  .metric:hover::before { opacity: 1; background: var(--grad-brand); }
+  
+  .metric-head { display: flex; align-items: center; justify-content: space-between; color: var(--ink-muted); font-size: 14px; font-weight: 600; }
+  .metric-icon {
+    width: 42px; height: 42px; border-radius: 12px; background: var(--info-bg);
+    color: var(--info); display: grid; place-items: center; font-weight: 700; font-size: 16px;
+  }
+  .metric-value { font: 800 36px 'Outfit', sans-serif; letter-spacing: -1.5px; margin: 20px 0 12px; color: var(--ink-main); }
+  .metric-foot { font-size: 13px; color: var(--ink-muted); font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  
+  .live-tag { color: var(--success); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+  .card-head h3 { font: 700 18px 'Outfit', sans-serif; margin: 0; color: var(--ink-main); letter-spacing: -0.3px; }
+  
+  /* Beautiful Status Tags */
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; border-radius: 30px; padding: 6px 14px;
+    font-size: 11px; letter-spacing: 0.5px; font-weight: 700; text-transform: uppercase;
+    background: #f1f5f9; color: #475569; white-space: nowrap; border: 1px solid transparent;
+  }
+  .tag.green { background: var(--success-bg); color: #047857; border-color: rgba(16, 185, 129, 0.2); }
+  .tag.red { background: var(--danger-bg); color: #b91c1c; border-color: rgba(239, 68, 68, 0.2); }
+  .tag.amber { background: var(--warning-bg); color: #b45309; border-color: rgba(245, 158, 11, 0.2); }
+  .tag.blue { background: var(--info-bg); color: #4338ca; border-color: rgba(99, 102, 241, 0.2); }
+
+  /* Batch Typography */
+  .batch-label { font-size: 12px; color: var(--ink-light); letter-spacing: 1.5px; font-weight: 700; text-transform: uppercase; }
+  .batch-id { font: 800 32px 'Outfit', sans-serif; letter-spacing: -0.5px; margin: 8px 0 24px; color: var(--brand); word-break: break-all; }
+  
+  .details { display: grid; grid-template-columns: 1fr 1fr; gap: 0 40px; background: #f8fafc; padding: 20px; border-radius: var(--radius-sm); border: 1px solid var(--border-light); }
+  .detail { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--border-light); font-size: 14px; }
+  .detail:last-child { border-bottom: none; padding-bottom: 0; }
+  .detail:first-child { padding-top: 0; }
+  .detail span { color: var(--ink-muted); font-weight: 500; }
+  .detail strong { text-align: right; font-weight: 600; color: var(--ink-main); }
+
+  /* Decision Card - Animated Borders */
+  .decision-card { border-left: 6px solid var(--warning); transition: all 0.4s ease; }
+  .decision-card::after { content: ''; position: absolute; inset: 0; opacity: 0.03; pointer-events: none; transition: background 0.4s ease; }
+  .decision-card.accept { border-left-color: var(--success); }
+  .decision-card.accept::after { background: var(--success); }
+  .decision-card.reject { border-left-color: var(--danger); }
+  .decision-card.reject::after { background: var(--danger); }
+  .decision-card.hold { border-left-color: var(--warning); }
+  
+  .decision { font: 800 36px 'Outfit', sans-serif; letter-spacing: -1px; margin: 16px 0 8px; text-transform: uppercase; }
+  .decision.accept { color: var(--success); }
+  .decision.reject { color: var(--danger); }
+  .decision.hold { color: var(--warning); }
+  
+  .decision-desc { font-size: 14px; color: var(--ink-muted); line-height: 1.6; min-height: 44px; font-weight: 500; }
+  
+  .rule-list { display: grid; gap: 10px; margin-top: 24px; }
+  .rule { display: flex; justify-content: space-between; align-items: center; background: rgba(248, 250, 252, 0.8); border-radius: var(--radius-sm); padding: 14px 16px; font-size: 13px; font-weight: 500; border: 1px solid var(--border-light); }
+  .rule span { color: var(--ink-muted); }
+
+  /* Refined Charts */
+  .chart-card { margin-bottom: 24px; padding-bottom: 20px; }
+  .chart-wrap { height: 340px; position: relative; margin-top: 16px; }
+  .chart-foot { display: flex; align-items: center; justify-content: center; gap: 24px; flex-wrap: wrap; color: var(--ink-muted); font-size: 13px; margin-top: 24px; font-weight: 600; }
+  .chart-foot i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin: 0 8px 2px 0; vertical-align: middle; }
+
+  /* Controls & Alerts */
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; }
+  .section-label { font-size: 12px; font-weight: 700; color: var(--ink-light); letter-spacing: 1.2px; text-transform: uppercase; margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border-light); }
+  .help { font-size: 13px; color: var(--ink-muted); line-height: 1.6; margin: 20px 0 0; background: #f8fafc; padding: 12px; border-radius: var(--radius-sm); }
+  
+  .alert-list { display: grid; gap: 12px; max-height: 300px; overflow-y: auto; padding-right: 8px; }
+  .alert-list::-webkit-scrollbar { width: 6px; }
+  .alert-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+  
+  .alert { padding: 14px 18px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); background: var(--surface); font-size: 13px; line-height: 1.6; box-shadow: var(--shadow-sm); position: relative; overflow: hidden; animation: slideIn 0.3s ease-out forwards; }
+  .alert::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+  .alert strong { display: block; font-size: 14px; font-weight: 700; margin-bottom: 4px; color: var(--ink-main); }
+  .alert.good::before { background: var(--success); }
+  .alert.bad::before { background: var(--danger); }
+  .alert.warn::before { background: var(--warning); }
+
+  /* Stunning Data Tables */
+  .table-scroll { overflow-x: auto; margin: 0 -28px; padding: 0 28px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; font-size: 14px; }
+  th { text-align: left; color: var(--ink-muted); font-weight: 600; background: #f8fafc; padding: 16px 20px; border-bottom: 2px solid var(--border-light); border-top: 1px solid var(--border-light); text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; }
+  th:first-child { border-top-left-radius: var(--radius-sm); border-left: 1px solid var(--border-light); }
+  th:last-child { border-top-right-radius: var(--radius-sm); border-right: 1px solid var(--border-light); }
+  td { padding: 16px 20px; border-bottom: 1px solid var(--border-light); color: var(--ink-main); font-weight: 500; }
+  tbody tr { transition: all 0.2s; }
+  tbody tr:hover { background: #f8fafc; transform: scale(1.001); }
+
+  /* Settings Inputs */
+  .settings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .field label { display: block; color: var(--ink-muted); font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .field input { width: 100%; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: var(--radius-sm); outline: none; color: var(--ink-main); background: #f8fafc; font-weight: 600; font-size: 14px; transition: all 0.2s; }
+  .field input:focus { border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 4px var(--brand-glow); }
+  
+  .notice { padding: 16px 20px; background: rgba(59, 130, 246, 0.05); border-left: 4px solid var(--brand); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: #1e40af; font-size: 14px; line-height: 1.6; font-weight: 500; }
+  .footer { padding: 32px 0; color: var(--ink-light); font-size: 13px; text-align: center; font-weight: 500; }
+  .muted { color: var(--ink-muted); }
+  .tiny { font-size: 12px; }
+
+  /* Animations */
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--success-glow); } 70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+
+  /* Responsive Design */
+  @media(max-width: 1024px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .two, .bottom-grid { grid-template-columns: 1fr; }
+  }
+  @media(max-width: 640px) {
+    .topbar { flex-direction: column; align-items: flex-start; height: auto; padding: 20px 24px; gap: 20px; }
+    .top-actions { width: 100%; justify-content: space-between; overflow-x: auto; padding-bottom: 8px; }
+    main { padding: 24px 20px; }
+    .pagehead { flex-direction: column; align-items: flex-start; gap: 20px; margin-bottom: 24px; }
+    .page-actions { width: 100%; }
+    .page-actions .btn { flex: 1; text-align: center; }
+    .metrics { grid-template-columns: 1fr; gap: 16px; }
+    .card { padding: 20px; }
+    .settings { grid-template-columns: 1fr; }
+    .details { grid-template-columns: 1fr; gap: 0; }
+    .metric-value { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+ <div class="identity">
+   <div class="logo">DA</div>
+   <div>
+     <h1>DudhAmrut Platform</h1>
+     <p>Intelligent Supply Chain & Quality Telemetry</p>
+   </div>
+ </div>
+ <div class="top-actions">
+   <div class="connection"><i class="leddot" id="mqttDot"></i><span id="mqttText">Broker disconnected</span></div>
+   <div class="connection"><i class="leddot" id="deviceDot"></i><span id="deviceText">Device offline</span></div>
+   <button class="btn primary" id="connectBtn">Connect to Broker</button>
+ </div>
+</header>
+
+<main>
+ <div class="pagehead">
+   <div>
+     <div class="overline">Milk Collection Centre · Live Monitoring</div>
+     <h2>Quality Gate Terminal</h2>
+     <p>Real-time device telemetry, automated screening decisions, and immutable collection records logged via edge sensors.</p>
+   </div>
+   <div class="page-actions">
+     <button class="btn" id="exportBtn">Download CSV Report</button>
+     <button class="btn primary" id="newBatchBtn">＋ Initialize New Batch</button>
+   </div>
+ </div>
+
+ <section class="grid metrics">
+  <article class="card metric">
+    <div class="metric-head">Ambient Temp <span class="metric-icon" style="color:#ef4444; background:#fef2f2;">°C</span></div>
+    <div class="metric-value" id="tempVal">—</div>
+    <div class="metric-foot"><span class="live-tag">● LIVE</span> DHT11 Sensor</div>
+  </article>
+  <article class="card metric">
+    <div class="metric-head">TDS Voltage <span class="metric-icon" style="color:#3b82f6; background:#eff6ff;">V</span></div>
+    <div class="metric-value" id="tdsVal">—</div>
+    <div class="metric-foot"><span class="live-tag">● LIVE</span> GPIO 34 Reading</div>
+  </article>
+  <article class="card metric">
+    <div class="metric-head">Raw TDS Data <span class="metric-icon" style="color:#10b981; background:#ecfdf5;">ADC</span></div>
+    <div class="metric-value" id="rawVal">—</div>
+    <div class="metric-foot">12-bit ADC Base (0–4095)</div>
+  </article>
+  <article class="card metric">
+    <div class="metric-head">Last Ping <span class="metric-icon" style="color:#6366f1; background:#eef2ff;">↻</span></div>
+    <div class="metric-value" id="ageVal" style="font-size: 28px;">Awaiting</div>
+    <div class="metric-foot" id="updateFoot">No telemetry received yet</div>
+  </article>
+ </section>
+
+ <section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <h3>Active Collection Session</h3>
+      <span class="tag blue" id="freshTag">AWAITING DEVICE</span>
+    </div>
+    <div class="batch-label">Session Identifier</div>
+    <div class="batch-id" id="batchId">Waiting for ESP32 Link...</div>
+    <div class="details">
+      <div>
+        <div class="detail"><span>Edge Device</span><strong id="deviceId">—</strong></div>
+        <div class="detail"><span>Farmer Identity</span><strong id="farmerId">—</strong></div>
+        <div class="detail"><span>Reading Sequence</span><strong id="sequence">—</strong></div>
+      </div>
+      <div>
+        <div class="detail"><span>Temperature Input</span><strong>DHT11 Module</strong></div>
+        <div class="detail"><span>Conductivity Input</span><strong>Analog GPIO 34</strong></div>
+        <div class="detail"><span>Last Synchronized</span><strong id="lastUpdate">—</strong></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="card decision-card hold" id="decisionCard">
+    <div class="card-head">
+      <h3>Automated Screening</h3>
+      <span class="tag amber" id="decisionTag">HOLD</span>
+    </div>
+    <div class="batch-label">System Verdict</div>
+    <div class="decision hold" id="decisionText">PENDING</div>
+    <div class="decision-desc" id="decisionReason">System is waiting for stabilized, fresh readings from the hardware to execute logic.</div>
+    <div class="rule-list">
+      <div class="rule"><span>Temperature Window Validation</span><strong id="tempCheck">Pending verification</strong></div>
+      <div class="rule"><span>Voltage Signature Validation</span><strong id="tdsCheck">Pending verification</strong></div>
+    </div>
+  </article>
+ </section>
+
+ <section class="card chart-card">
+   <div class="card-head">
+     <h3>Live Telemetry Stream</h3>
+     <span class="tag green" id="chartStatus">WAITING FOR DATA</span>
+   </div>
+   <div class="chart-wrap">
+     <canvas id="trendChart"></canvas>
+   </div>
+   <div class="chart-foot">
+     <span><i style="background:#ef4444"></i>Ambient Temp (°C)</span>
+     <span><i style="background:#3b82f6"></i>TDS Voltage (V)</span>
+     <span><i style="background:#10b981"></i>Raw TDS (ADC)</span>
+   </div>
+ </section>
+
+ <section class="grid bottom-grid">
+  <article class="card">
+    <div class="card-head">
+      <h3>System Activity & Logs</h3>
+      <span class="tag blue" id="alertCount">0 EVENTS</span>
+    </div>
+    <div class="alert-list" id="alertList">
+      <div class="muted tiny" style="text-align:center; padding: 20px;">Device connection events and errors will appear here automatically.</div>
+    </div>
+  </article>
+  
+  <article class="card">
+    <div class="card-head">
+      <h3>Hardware Control Panel</h3>
+      <span class="tag" id="ledTag">LED UNKNOWN</span>
+    </div>
+    <div class="section-label">Actuator Override</div>
+    <div class="controls">
+      <button class="btn" data-command="ON">Force LED On</button>
+      <button class="btn" data-command="OFF">Force LED Off</button>
+      <button class="btn" data-command="TOGGLE">Toggle State</button>
+      <button class="btn" data-command="STATUS">Sync Status</button>
+    </div>
+    <div class="section-label">State Management</div>
+    <div class="controls">
+      <button class="btn" id="batchStatusBtn">Request Batch Status</button>
+    </div>
+    <p class="help">Action commands are routed to the ESP32 over MQTT. The UI reflects the physical state only upon confirmed device acknowledgment.</p>
+  </article>
+ </section>
+
+ <section class="card" style="margin-bottom:24px; padding-left: 0; padding-right: 0;">
+   <div class="card-head" style="padding: 0 28px;">
+     <h3>Decision Ledger</h3>
+     <div class="controls">
+       <span class="tag green" id="logCount">0 RECORDS</span>
+       <button class="btn small" id="clearLogBtn">Purge Local Cache</button>
+     </div>
+   </div>
+   <div class="table-scroll">
+     <table>
+       <thead>
+         <tr>
+           <th>Timestamp</th>
+           <th>Batch Reference ID</th>
+           <th>Temp (°C)</th>
+           <th>Voltage (V)</th>
+           <th>Raw (ADC)</th>
+           <th>Final Decision</th>
+           <th>System Note</th>
+         </tr>
+       </thead>
+       <tbody id="batchRows">
+         <tr><td colspan="7" class="muted" style="text-align:center; padding: 30px;">No batch decisions recorded in local storage yet.</td></tr>
+       </tbody>
+     </table>
+   </div>
+ </section>
+
+ <section class="card">
+   <div class="card-head">
+     <h3>Screening Algorithm Parameters</h3>
+     <span class="tag amber">ADMINISTRATOR</span>
+   </div>
+   <div class="notice" style="margin-bottom:24px">
+     <strong>Note for Operators:</strong> Define the safe operating window for your prototype demonstration. ACCEPTED/REJECTED states refer strictly to these digital bounds. Ensure parameters match physical calibration.
+   </div>
+   <div class="settings">
+     <div class="field"><label>Min Temperature Limit (°C)</label><input type="number" step=".1" id="tempMin" value="15"></div>
+     <div class="field"><label>Max Temperature Limit (°C)</label><input type="number" step=".1" id="tempMax" value="35"></div>
+     <div class="field"><label>Min TDS Voltage (V)</label><input type="number" step=".01" id="tdsMin" value="0.10"></div>
+     <div class="field"><label>Max TDS Voltage (V)</label><input type="number" step=".01" id="tdsMax" value="3.00"></div>
+   </div>
+   <div class="controls" style="margin-top:28px; padding-top: 24px; border-top: 1px solid var(--border-light);">
+     <button class="btn primary" id="saveRulesBtn">Deploy New Parameters</button>
+     <button class="btn" id="evaluateBtn">Re-evaluate Active Batch</button>
+   </div>
+ </section>
+ 
+ <div class="footer">
+   DudhAmrut Premium Dashboard · Enterprise Quality Intelligence · Data persists locally in browser cache.
+ </div>
+</main>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),TOP={data:'milk/quality',led:'milk/led',control:'milk/control',status:'milk/status'},BROKER='wss://broker.emqx.io:8084/mqtt',STALE=20000,MAX=90;
+let client=null,lastAt=0,reading=null,batch='',led='UNKNOWN',series=[],logs=load('da_register',[]),events=load('da_events',[]),lastLoggedKey='';
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}}
+function persist(){localStorage.setItem('da_register',JSON.stringify(logs.slice(0,500)));localStorage.setItem('da_events',JSON.stringify(events.slice(0,150)))}
+function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function event(title,detail,type=''){events.unshift({at:new Date().toISOString(),title,detail,type});events=events.slice(0,100);persist();renderEvents()}
+function connection(which,on){$(which+'Dot').className='leddot '+(on?'live':'down');$(which+'Text').textContent=which==='mqtt'?(on?'Broker connected':'Broker disconnected'):(on?'Device online':'Device offline')}
+let simulationTimer=null;
+function fallbackSimulation(){if(simulationTimer)return;event('Simulation Mode Active','Canvas environment restricts external WebSockets. Simulating edge device data.','warn');connection('mqtt',true);$('connectBtn').textContent='Simulating...';$('mqttText').textContent='Local Simulation';let seq=0,batchId='SIM-'+Math.random().toString(16).slice(2,6).toUpperCase();simulationTimer=setInterval(()=>{seq++;let temp=22+Math.sin(seq/5)*5+(Math.random()*1),raw=1800+Math.sin(seq/3)*400+(Math.random()*50);receive(JSON.stringify({batch_id:batchId,ambient_temp_valid:true,ambient_temp_c:temp,tds_valid:true,tds_voltage:raw*(3.3/4095),tds_raw:Math.floor(raw),device_id:'VIRTUAL_DEVICE',farmer_id:'DEMO_01',sequence:seq}));},2500);}
+function connect(){if(!window.mqtt){event('Connection unavailable','MQTT library missing.','bad');return;}try{let _ws=new WebSocket(BROKER);_ws.onerror=()=>{};_ws.close();}catch(e){if(e.name==='SecurityError'||String(e).includes('Canvas'))return fallbackSimulation();}if(client)try{client.end(true)}catch{}$('connectBtn').textContent='Connecting…';try{client=mqtt.connect(BROKER,{clientId:'DudhAmrut_'+Math.random().toString(16).slice(2,10),clean:true,connectTimeout:5000,reconnectPeriod:3000,keepalive:30});client.on('connect',()=>{connection('mqtt',true);$('connectBtn').textContent='Reconnect';client.subscribe([TOP.data,TOP.led,TOP.status]);client.publish(TOP.control,'STATUS');event('Broker connected','Subscribed to telemetry.','good');if(simulationTimer){clearInterval(simulationTimer);simulationTimer=null;}});client.on('close',()=>{connection('mqtt',false);$('connectBtn').textContent='Connect to Broker'});client.on('error',e=>{event('MQTT error',e.message||'Connection error','bad');if(String(e.message).includes('SecurityError'))fallbackSimulation();});client.on('message',(topic,payload)=>{let msg=payload.toString();if(topic===TOP.data)receive(msg);else if(topic===TOP.led){led=msg.trim().toUpperCase();renderLed()}else if(topic===TOP.status)status(msg)});}catch(err){fallbackSimulation();}}
+function receive(raw){let p;try{p=JSON.parse(raw)}catch{event('Invalid telemetry','Received message was not valid JSON.','bad');return}
+lastAt=Date.now();connection('device',true);let id=String(p.batch_id||'UNKNOWN');if(id!==batch){batch=id;reading=null;lastLoggedKey='';event('Active batch changed',id,'good')}
+const tempOk=p.ambient_temp_valid!==false&&p.ambient_temp_c!==null&&Number.isFinite(Number(p.ambient_temp_c)),tdsOk=p.tds_valid!==false&&Number.isFinite(Number(p.tds_voltage))&&Number.isFinite(Number(p.tds_raw));
+reading={batch:id,temp:tempOk?Number(p.ambient_temp_c):null,voltage:tdsOk?Number(p.tds_voltage):null,raw:tdsOk?Number(p.tds_raw):null,device:p.device_id||'—',farmer:p.farmer_id||'—',seq:p.sequence??'—',at:new Date().toISOString()};
+$('batchId').textContent=id;$('deviceId').textContent=reading.device;$('farmerId').textContent=reading.farmer;$('sequence').textContent=reading.seq;$('lastUpdate').textContent=new Date().toLocaleTimeString();$('ageVal').textContent='Just now';$('updateFoot').textContent='Received '+new Date().toLocaleTimeString();$('freshTag').textContent='DEVICE LIVE';$('freshTag').className='tag green';$('chartStatus').textContent='STREAMING TELEMETRY';$('chartStatus').className='tag green';
+$('tempVal').textContent=tempOk?reading.temp.toFixed(1)+' °C':'—';$('tdsVal').textContent=tdsOk?reading.voltage.toFixed(3)+' V':'—';$('rawVal').textContent=tdsOk?reading.raw.toLocaleString():'—';
+if(!tempOk)event('Temperature unavailable','DHT11 did not provide a valid reading.','warn');if(!tdsOk)event('TDS unavailable','TDS ADC reading is invalid.','warn');
+series.push({at:reading.at,temp:reading.temp,voltage:reading.voltage,raw:reading.raw});series=series.slice(-MAX);updateChart();evaluate(true)}
+function status(raw){try{let s=JSON.parse(raw);if(s.event==='LED_UPDATED'){led=String(s.detail||'UNKNOWN').toUpperCase();renderLed()}event(s.event||'Device response',s.detail||raw,s.event==='COMMAND_ERROR'?'bad':'')}catch{event('Device response',raw)}}
+function limits(){return{a:+$('tempMin').value,b:+$('tempMax').value,c:+$('tdsMin').value,d:+$('tdsMax').value}}
+function decide(){if(!reading||!lastAt||Date.now()-lastAt>STALE||reading.temp===null||reading.voltage===null)return{state:'HOLD',reason:'Waiting for valid, current readings from both sensors.'};let r=limits();if(![r.a,r.b,r.c,r.d].every(Number.isFinite)||r.a>=r.b||r.c>=r.d)return{state:'HOLD',reason:'Screening configuration is invalid.'};let t=reading.temp>=r.a&&reading.temp<=r.b,v=reading.voltage>=r.c&&reading.voltage<=r.d;return{state:t&&v?'ACCEPTED':'REJECTED',reason:t&&v?'Both readings are within the configured operating window.':(!t&&!v?'Temperature and TDS voltage are outside the configured window.':!t?'Temperature is outside the configured window.':'TDS voltage is outside the configured window.'),t,v}}
+function show(state,reason){let kind=state==='ACCEPTED'?'green':state==='REJECTED'?'red':'amber';$('decisionCard').className='card decision-card '+(state==='ACCEPTED'?'accept':state==='REJECTED'?'reject':'hold');$('decisionText').className='decision '+(state==='ACCEPTED'?'accept':state==='REJECTED'?'reject':'hold');$('decisionText').textContent=state;$('decisionTag').textContent=state;$('decisionTag').className='tag '+kind;$('decisionReason').textContent=reason}
+function evaluate(save){let d=decide();show(d.state,d.reason);$('tempCheck').textContent=d.t===undefined?(reading?.temp===null?'Unavailable':'Pending'):(d.t?'Within parameters':'Outside parameters');$('tdsCheck').textContent=d.v===undefined?(reading?.voltage===null?'Unavailable':'Pending'):(d.v?'Within parameters':'Outside parameters');if(save&&d.state!=='HOLD'){let key=reading.batch+'|'+d.state+'|'+reading.temp+'|'+reading.voltage;if(key!==lastLoggedKey){lastLoggedKey=key;let item={at:new Date().toISOString(),...reading,state:d.state,reason:d.reason};let ix=logs.findIndex(x=>x.batch===item.batch);if(ix>=0)logs[ix]=item;else logs.unshift(item);persist();renderLogs();event('Batch '+d.state,item.batch+' · '+d.reason,d.state==='ACCEPTED'?'good':'bad')}}}
+function renderLed(){$('ledTag').textContent='LED '+led;$('ledTag').className='tag '+(led==='ON'?'green':led==='OFF'?'blue':'amber')}
+function renderLogs(){$('logCount').textContent=logs.length+' RECORDS';$('batchRows').innerHTML=logs.length?logs.slice(0,60).map(x=>`<tr><td>${new Date(x.at).toLocaleString()}</td><td><strong>${safe(x.batch)}</strong></td><td>${x.temp==null?'—':Number(x.temp).toFixed(1)}</td><td>${x.voltage==null?'—':Number(x.voltage).toFixed(3)}</td><td>${x.raw??'—'}</td><td><span class="tag ${x.state==='ACCEPTED'?'green':'red'}">${safe(x.state)}</span></td><td>${safe(x.reason)}</td></tr>`).join(''):'<tr><td colspan="7" class="muted" style="text-align:center; padding: 30px;">No decisions recorded yet.</td></tr>'}
+function renderEvents(){$('alertCount').textContent=events.length+' EVENTS';$('alertList').innerHTML=events.length?events.slice(0,18).map(x=>`<div class="alert ${x.type}"><strong>${safe(x.title)}</strong>${safe(x.detail)}<div class="muted" style="margin-top:6px; font-size: 11px;">${new Date(x.at).toLocaleString()}</div></div>`).join(''):'<div class="muted tiny" style="text-align:center; padding: 20px;">No events recorded.</div>'}
+let chart;function initChart(){chart=new Chart($('trendChart'),{type:'line',data:{labels:[],datasets:[{label:'Ambient temperature (°C)',data:[],yAxisID:'yTemp',borderColor:'#ef4444',backgroundColor:'rgba(239, 68, 68, 0.1)',borderWidth:3,pointRadius:0,pointHoverRadius:6,tension:0.4,fill:true},{label:'TDS voltage (V)',data:[],yAxisID:'yVolt',borderColor:'#3b82f6',backgroundColor:'transparent',borderWidth:3,pointRadius:0,pointHoverRadius:6,tension:0.4},{label:'TDS raw (ADC)',data:[],yAxisID:'yRaw',borderColor:'#10b981',backgroundColor:'transparent',borderWidth:3,pointRadius:0,pointHoverRadius:6,tension:0.4}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(15, 23, 42, 0.95)',padding:14,cornerRadius:12,titleFont:{size:14,family:'Inter'},bodyFont:{size:13,family:'Inter'},borderColor:'rgba(255,255,255,0.1)',borderWidth:1}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,color:'#94a3b8',font:{size:12,family:'Inter'}}},yTemp:{type:'linear',position:'left',title:{display:true,text:'Temperature (°C)',color:'#ef4444',font:{weight:'bold',family:'Inter'}},ticks:{color:'#ef4444',font:{family:'Inter'}},grid:{color:'#f1f5f9',drawBorder:false}},yVolt:{type:'linear',position:'right',title:{display:true,text:'Voltage (V)',color:'#3b82f6',font:{weight:'bold',family:'Inter'}},ticks:{color:'#3b82f6',font:{family:'Inter'}},grid:{drawOnChartArea:false,drawBorder:false}},yRaw:{type:'linear',position:'right',display:false,min:0,max:4095}}}})}
+function updateChart(){chart.data.labels=series.map(x=>new Date(x.at).toLocaleTimeString());chart.data.datasets[0].data=series.map(x=>x.temp);chart.data.datasets[1].data=series.map(x=>x.voltage);chart.data.datasets[2].data=series.map(x=>x.raw);chart.update('none')}
+function command(cmd){if(simulationTimer){event('Command simulated',cmd+' · Acknowledged by virtual device.');if(cmd==='ON'||cmd==='OFF'){led=cmd;renderLed();}else if(cmd==='TOGGLE'){led=led==='ON'?'OFF':'ON';renderLed();}else if(cmd==='NEW_BATCH'){clearInterval(simulationTimer);simulationTimer=null;fallbackSimulation();}return;}if(!client?.connected){event('Command not sent','Connect to the broker before sending device commands.','bad');return}client.publish(TOP.control,cmd);event('Command sent',cmd+' · Awaiting device response.')}
+function exportCSV(){let rows=[['timestamp','batch_id','ambient_temp_c','tds_voltage_v','tds_raw_adc','decision','reason'],...logs.map(x=>[x.at,x.batch,x.temp,x.voltage,x.raw,x.state,x.reason])];let csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.href=url;a.download='DudhAmrut_Batch_Register.csv';a.click();URL.revokeObjectURL(url)}
+function saveLimits(){let r=limits();if(![r.a,r.b,r.c,r.d].every(Number.isFinite)||r.a>=r.b||r.c>=r.d){alert('Enter valid minimum and maximum values.');return}localStorage.setItem('da_limits',JSON.stringify(r));event('Parameters updated','System limits successfully saved to local storage.');lastLoggedKey='';if(reading)evaluate(true)}
+$('connectBtn').onclick=connect;$('newBatchBtn').onclick=()=>command('NEW_BATCH');$('batchStatusBtn').onclick=()=>command('BATCH_STATUS');$('exportBtn').onclick=exportCSV;$('saveRulesBtn').onclick=saveLimits;$('evaluateBtn').onclick=()=>{lastLoggedKey='';evaluate(true)};$('clearLogBtn').onclick=()=>{if(confirm('Clear all batch records saved in this browser?')){logs=[];persist();renderLogs()}};document.querySelectorAll('[data-command]').forEach(b=>b.onclick=()=>command(b.dataset.command));
+try{let r=JSON.parse(localStorage.getItem('da_limits'));if(r){$('tempMin').value=r.a;$('tempMax').value=r.b;$('tdsMin').value=r.c;$('tdsMax').value=r.d}}catch{}
+initChart();renderLogs();renderEvents();renderLed();connect();
+setInterval(()=>{if(lastAt){let age=Date.now()-lastAt;$('ageVal').textContent=age<1000?'Just now':Math.floor(age/1000)+'s ago';if(age>STALE){connection('device',false);$('freshTag').textContent='DATA STALE';$('freshTag').className='tag red';$('chartStatus').textContent='NO RECENT DATA';$('chartStatus').className='tag red';if(reading){show('HOLD','Device telemetry is stale. Waiting for fresh sensor readings.');$('tempCheck').textContent='Stale';$('tdsCheck').textContent='Stale'} } }},1000);
+})();
+</script>
+</body>
+</html>
